@@ -34,4 +34,6 @@ Para actualizar la VM después de subir cambios a GitHub: `bash deploy/actualiza
 | `npm run build` | Compila la interfaz en `dist/` |
 | `npm start` | Servidor en producción (sirve `dist/` y la API) |
 | `npm run db:push` | Crea/actualiza las tablas en PostgreSQL a partir de `src/db/schema.ts` |
+| `npm run demo:semana` | Carga datos de demostración: 9 colaboradores de prueba y 56 pedidos de los últimos 7 días con bitácora y existencias coherentes. Si se vuelve a correr, reemplaza la demo anterior con fechas al día |
+| `npm run demo:semana -- --borrar` | Borra solo los datos de demostración (pedidos y colaboradores `demo-…`) |
 | `GET /api/health` | Comprueba que el servidor y la base de datos responden |
