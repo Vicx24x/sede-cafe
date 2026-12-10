@@ -1,0 +1,28 @@
+# Servicio systemd: mantiene la app encendida y la vuelve a levantar si la VM se reinicia.
+#
+# Si tu usuario de la VM no es "azureuser" o clonaste el repositorio en otra carpeta,
+# cambia User y WorkingDirectory.
+#
+#   sudo cp deploy/sede-cafe.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now sede-cafe
+#   sudo systemctl status sede-cafe        (ver estado)
+#   journalctl -u sede-cafe -f             (ver logs en vivo)
+
+[Unit]
+Description=Sede Cafe - Inventario y Pedidos Internos (Node + Express)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/home/azureuser/sede-cafe
+# Las demás variables (base de datos, ADMIN_EMAILS, etc.) se leen del archivo .env de esa carpeta.
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env npm start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
