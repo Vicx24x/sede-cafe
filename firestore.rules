@@ -1,0 +1,414 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      // Archivo heredado de la primera versión con Firestore (ya no se usa).
+      return isVerifiedUser() && request.auth.token.email == 'admin@sedecafe.local';
+    }
+
+    function isWarehouseStaff() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/warehouse_staff/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'area', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'area', 'active', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.role in ['empleado', 'almacen']
+        && data.area is string && data.area.size() >= 2 && data.area.size() <= 40
+        && (!('active' in data) || data.active is bool)
+        && data.workspaceId == 'sede-cafe'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWarehouseStaffGrant(data) {
+      return data.keys().hasAll(['uid', 'grantedByUid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedByUid', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.grantedByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'workspaceId', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'workspaceId', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.workspaceId == 'sede-cafe'
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'sku', 'name', 'category', 'unit', 'stock', 'minStock',
+          'active', 'workspaceId', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sku', 'name', 'description', 'categoryId', 'category', 'unit', 'stock', 'minStock',
+          'active', 'workspaceId', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 32 && data.sku.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128))
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.unit in ['kg', 'g', 'L', 'ml', 'pz', 'caja', 'bolsa', 'paquete']
+        && (data.stock is int || data.stock is float) && data.stock >= 0 && data.stock <= 1000000
+        && (data.minStock is int || data.minStock is float) && data.minStock >= 0 && data.minStock <= 1000000
+        && data.active is bool
+        && data.workspaceId == 'sede-cafe'
+        && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 2 && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'folio', 'workspaceId', 'requesterUid', 'requesterName', 'requesterArea',
+          'status', 'notes', 'statusReason', 'itemCount', 'totalUnits', 'itemsPreview',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'folio', 'workspaceId', 'requesterUid', 'requesterName', 'requesterArea',
+          'status', 'notes', 'statusReason', 'itemCount', 'totalUnits', 'itemsPreview',
+          'attendedByUid', 'attendedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.folio is string && data.folio.size() >= 4 && data.folio.size() <= 24 && data.folio.matches('^[A-Z0-9\\-]+$')
+        && data.workspaceId == 'sede-cafe'
+        && isValidId(data.requesterUid)
+        && data.requesterName is string && data.requesterName.size() >= 2 && data.requesterName.size() <= 80
+        && data.requesterArea is string && data.requesterArea.size() >= 2 && data.requesterArea.size() <= 40
+        && data.status in ['Pendiente', 'En proceso', 'Atendido', 'Rechazado']
+        && data.notes is string && data.notes.size() <= 300
+        && data.statusReason is string && data.statusReason.size() >= 3 && data.statusReason.size() <= 300
+        && (data.itemCount is int || data.itemCount is float) && data.itemCount >= 1 && data.itemCount <= 25
+        && (data.totalUnits is int || data.totalUnits is float) && data.totalUnits > 0 && data.totalUnits <= 100000
+        && data.itemsPreview is list && data.itemsPreview.size() >= 1 && data.itemsPreview.size() <= 25 && data.itemsPreview[0] is map
+        && (!('attendedByUid' in data) || (data.attendedByUid is string && data.attendedByUid.size() <= 128))
+        && (!('attendedByName' in data) || (data.attendedByName is string && data.attendedByName.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll([
+          'orderId', 'requesterUid', 'productId', 'sku', 'productName', 'unit', 'quantity', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'requesterUid', 'productId', 'sku', 'productName', 'unit', 'quantity', 'createdAt'
+        ])
+        && isValidId(data.orderId)
+        && isValidId(data.requesterUid)
+        && isValidId(data.productId)
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 32
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120
+        && data.unit in ['kg', 'g', 'L', 'ml', 'pz', 'caja', 'bolsa', 'paquete']
+        && (data.quantity is int || data.quantity is float) && data.quantity > 0 && data.quantity <= 100000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'orderId', 'requesterUid', 'fromStatus', 'toStatus',
+          'changedByUid', 'changedByName', 'changedByRole', 'reason', 'stockDeducted', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'requesterUid', 'fromStatus', 'toStatus',
+          'changedByUid', 'changedByName', 'changedByRole', 'reason', 'stockDeducted', 'createdAt'
+        ])
+        && isValidId(data.orderId)
+        && isValidId(data.requesterUid)
+        && data.fromStatus in ['Nuevo', 'Pendiente', 'En proceso']
+        && data.toStatus in ['Pendiente', 'En proceso', 'Atendido', 'Rechazado']
+        && isValidId(data.changedByUid)
+        && data.changedByName is string && data.changedByName.size() >= 2 && data.changedByName.size() <= 80
+        && data.changedByRole in ['empleado', 'almacen']
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300
+        && data.stockDeducted is bool
+        && (data.toStatus != 'Atendido' || data.stockDeducted == true)
+        && (data.toStatus == 'Atendido' || data.stockDeducted == false)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    match /users_public/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId);
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'sede-cafe';
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserPublic(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role in ['empleado', 'almacen']) ||
+          (!isBootstrappedAdmin() && incoming().role == 'empleado')
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isWarehouseStaff() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'area', 'role', 'active', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'area', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /users_private/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isWarehouseStaff());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserPrivate(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /warehouse_staff/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isWarehouseStaff());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isWarehouseStaff()
+        && isValidId(userId)
+        && isValidWarehouseStaffGrant(incoming())
+        && incoming().uid == userId
+        && incoming().grantedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isWarehouseStaff() && isValidId(userId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isVerifiedUser() && isValidId(categoryId);
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'sede-cafe';
+
+      allow create: if isWarehouseStaff()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isWarehouseStaff()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedByUid', 'updatedAt']);
+
+      allow delete: if isWarehouseStaff() && isValidId(categoryId);
+    }
+
+    match /products/{productId} {
+      allow get: if isVerifiedUser() && isValidId(productId);
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'sede-cafe';
+
+      allow create: if isWarehouseStaff()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isWarehouseStaff()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'description', 'categoryId', 'category', 'unit', 'stock', 'minStock', 'active',
+            'updatedAt', 'updatedByUid', 'updatedByName'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'stock', 'updatedAt', 'updatedByUid', 'updatedByName'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) && (
+        existing().requesterUid == request.auth.uid || isWarehouseStaff()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.requesterUid == request.auth.uid || isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().requesterUid == request.auth.uid
+        && incoming().status == 'Pendiente'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isWarehouseStaff()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().folio == existing().folio
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().requesterName == existing().requesterName
+        && incoming().requesterArea == existing().requesterArea
+        && incoming().notes == existing().notes
+        && incoming().itemCount == existing().itemCount
+        && incoming().totalUnits == existing().totalUnits
+        && incoming().itemsPreview == existing().itemsPreview
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().attendedByUid == request.auth.uid
+        && !(existing().status in ['Atendido', 'Rechazado'])
+        && (
+          (existing().status == 'Pendiente' && incoming().status in ['En proceso', 'Atendido', 'Rechazado']) ||
+          (existing().status == 'En proceso' && incoming().status in ['Atendido', 'Rechazado'])
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'statusReason', 'attendedByUid', 'attendedByName', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /items/{itemId} {
+        allow get: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && (
+            get(/databases/$(database)/documents/orders/$(orderId)).data.requesterUid == request.auth.uid ||
+            isWarehouseStaff()
+          );
+        allow list: if isVerifiedUser() && (
+          resource.data.requesterUid == request.auth.uid || isBootstrappedAdmin()
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && isValidOrderItem(incoming())
+          && incoming().orderId == orderId
+          && incoming().requesterUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            exists(/databases/$(database)/documents/products/$(incoming().productId)) ||
+            (
+              incoming().productId.matches('^custom_[a-zA-Z0-9_\\-]+$') &&
+              incoming().sku == 'SOLICITUD'
+            )
+          )
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.requesterUid == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(logId)
+          && (
+            get(/databases/$(database)/documents/orders/$(orderId)).data.requesterUid == request.auth.uid ||
+            isWarehouseStaff()
+          );
+        allow list: if isVerifiedUser() && (
+          resource.data.requesterUid == request.auth.uid || isBootstrappedAdmin()
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(logId)
+          && isValidAuditLog(incoming())
+          && incoming().orderId == orderId
+          && incoming().changedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.status == incoming().toStatus
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.updatedAt == request.time
+          && (
+            (incoming().fromStatus == 'Nuevo' && incoming().toStatus == 'Pendiente' && incoming().stockDeducted == false && incoming().requesterUid == request.auth.uid) ||
+            (incoming().fromStatus != 'Nuevo' && isWarehouseStaff())
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

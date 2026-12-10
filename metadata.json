@@ -1,0 +1,6 @@
+{
+  "name": "Sede Café — Inventario y Pedidos Internos",
+  "description": "Sistema informático para el registro único de productos, materiales e insumos, gestión de solicitudes internas de empleados hacia almacén, bitácora de estados y descuento automático de existencias.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

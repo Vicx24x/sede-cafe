@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
-# Actualiza la app en la VM después de subir cambios a GitHub.
-#   bash deploy/actualizar.sh                    -> trae cambios y reinicia (conserva los datos)
-#   bash deploy/actualizar.sh --reiniciar-datos  -> además BORRA la base y carga los datos de demostración
+# Actualiza Sede Café en la VM con lo último que subiste a GitHub.
+# Uso (dentro de la carpeta del proyecto en la VM):  bash deploy/actualizar.sh
 set -euo pipefail
-cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-git pull
-npm ci --prefix backend --omit=dev
-npm ci --prefix frontend
-npm run build --prefix frontend
+cd "$(dirname "$0")/.."
 
-if [ "${1:-}" = "--reiniciar-datos" ]; then
-  echo "Reiniciando la base de datos con los datos de demostración..."
-  npm run db:reset --prefix backend
-else
-  npm run db:init --prefix backend
-fi
+echo "==> Descargando cambios de GitHub"
+git pull --ff-only
 
-pm2 restart sede-cafe
-sleep 2
-echo "Actualizado: $(curl -s http://localhost/api/health)"
+echo "==> Instalando dependencias"
+npm ci --no-audit --no-fund
+
+echo "==> Compilando la interfaz (Vite)"
+npm run build
+
+echo "==> Reiniciando el servicio"
+sudo systemctl restart sede-cafe
+sleep 4
+
+echo "==> Comprobando que responde"
+curl -fsS http://127.0.0.1:3000/api/health && echo
+echo "Listo. Si cambiaste src/db/schema.ts, corre también: npm run db:push"

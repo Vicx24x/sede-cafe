@@ -1,0 +1,511 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Perfil operativo público de un colaborador de Sede Café sin datos personales sensibles.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único del usuario en Firebase Auth.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre visible del colaborador.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "description": "Perfil de acceso asignado al usuario.",
+          "enum": ["empleado", "almacen"]
+        },
+        "area": {
+          "type": "string",
+          "description": "Sucursal o área operativa dentro de Sede Café.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si la cuenta del colaborador está activa (baja lógica)."
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Identificador fijo del espacio de trabajo Sede Café.",
+          "enum": ["sede-cafe"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de registro del perfil."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización del perfil."
+        }
+      },
+      "required": ["uid", "displayName", "role", "area", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Información privada (PII) aislada del colaborador de Sede Café.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único del usuario.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico verificado del colaborador.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "WarehouseStaffGrant": {
+      "title": "WarehouseStaffGrant",
+      "description": "Registro de autorización para usuarios con perfil Almacén.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID del usuario autorizado como Almacén.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedByUid": {
+          "type": "string",
+          "description": "UID del administrador que otorgó el acceso.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de asignación del rol."
+        }
+      },
+      "required": ["uid", "grantedByUid", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Categoría única para agrupar productos e insumos de Sede Café.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nombre único de la categoría.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Identificador fijo del espacio de trabajo Sede Café.",
+          "enum": ["sede-cafe"]
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID del responsable de almacén que creó o modificó la categoría.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de registro de la categoría."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización."
+        }
+      },
+      "required": ["name", "workspaceId", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Registro único de producto, material o insumo en el inventario de Sede Café.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "description": "Código interno único del producto o insumo.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre completo del producto, material o insumo.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "Descripción o especificación operativa del insumo.",
+          "maxLength": 300
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Referencia a la categoría en /categories.",
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "description": "Nombre de la categoría operativa del artículo.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unidad de medida del inventario.",
+          "enum": ["kg", "g", "L", "ml", "pz", "caja", "bolsa", "paquete"]
+        },
+        "stock": {
+          "type": "number",
+          "description": "Existencia actual disponible en almacén."
+        },
+        "minStock": {
+          "type": "number",
+          "description": "Umbral de stock mínimo para alertas de reabastecimiento."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si el artículo está activo para solicitudes."
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Identificador fijo del espacio de trabajo.",
+          "enum": ["sede-cafe"]
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID del responsable de almacén que realizó la última edición.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Nombre del responsable que actualizó el registro.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de alta del artículo."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización de inventario o ficha."
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "category",
+        "unit",
+        "stock",
+        "minStock",
+        "active",
+        "workspaceId",
+        "updatedByUid",
+        "updatedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Solicitud interna de insumos ligada al trabajador solicitante y su estado actual.",
+      "type": "object",
+      "properties": {
+        "folio": {
+          "type": "string",
+          "description": "Folio legible de la solicitud interna.",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Identificador del espacio de trabajo.",
+          "enum": ["sede-cafe"]
+        },
+        "requesterUid": {
+          "type": "string",
+          "description": "UID del trabajador que generó la solicitud.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterName": {
+          "type": "string",
+          "description": "Nombre del trabajador solicitante.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "requesterArea": {
+          "type": "string",
+          "description": "Área de Sede Café desde donde se solicita.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado visible del pedido interno.",
+          "enum": ["Pendiente", "En proceso", "Atendido", "Rechazado"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Observaciones o contexto adicional del trabajador.",
+          "maxLength": 300
+        },
+        "statusReason": {
+          "type": "string",
+          "description": "Motivo más reciente registrado al cambiar el estado del pedido.",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Cantidad total de líneas de producto solicitadas."
+        },
+        "totalUnits": {
+          "type": "number",
+          "description": "Suma total de unidades solicitadas en el pedido."
+        },
+        "itemsPreview": {
+          "type": "array",
+          "description": "Resumen acotado (máximo 25 líneas) de los productos y cantidades solicitadas."
+        },
+        "attendedByUid": {
+          "type": "string",
+          "description": "UID del usuario de almacén que gestionó el pedido.",
+          "maxLength": 128
+        },
+        "attendedByName": {
+          "type": "string",
+          "description": "Nombre del usuario de almacén que gestionó el pedido.",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación de la solicitud."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización de estado."
+        }
+      },
+      "required": [
+        "folio",
+        "workspaceId",
+        "requesterUid",
+        "requesterName",
+        "requesterArea",
+        "status",
+        "notes",
+        "statusReason",
+        "itemCount",
+        "totalUnits",
+        "itemsPreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Línea individual de producto y cantidad dentro de una solicitud interna.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "ID del pedido padre.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterUid": {
+          "type": "string",
+          "description": "UID del trabajador dueño del pedido padre.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "description": "ID del producto en la colección products o identificador custom_* para faltantes sin SKU.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "description": "SKU del producto solicitado o SOLICITUD para insumos libres.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "productName": {
+          "type": "string",
+          "description": "Nombre del producto al momento de la solicitud.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unidad de medida del producto.",
+          "enum": ["kg", "g", "L", "ml", "pz", "caja", "bolsa", "paquete"]
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Cantidad solicitada (> 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de registro de la línea."
+        }
+      },
+      "required": ["orderId", "requesterUid", "productId", "sku", "productName", "unit", "quantity", "createdAt"]
+    },
+    "OrderAuditLog": {
+      "title": "OrderAuditLog",
+      "description": "Registro inmutable de bitácora sobre quién cambió el estado de un pedido, cuándo y por qué.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "ID del pedido padre.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterUid": {
+          "type": "string",
+          "description": "UID del solicitante del pedido padre para consultas seguras.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromStatus": {
+          "type": "string",
+          "description": "Estado previo del pedido.",
+          "enum": ["Nuevo", "Pendiente", "En proceso"]
+        },
+        "toStatus": {
+          "type": "string",
+          "description": "Nuevo estado asignado al pedido.",
+          "enum": ["Pendiente", "En proceso", "Atendido", "Rechazado"]
+        },
+        "changedByUid": {
+          "type": "string",
+          "description": "UID del usuario que ejecutó el cambio.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "changedByName": {
+          "type": "string",
+          "description": "Nombre del usuario que ejecutó el cambio.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "changedByRole": {
+          "type": "string",
+          "description": "Perfil con el que se ejecutó la acción.",
+          "enum": ["empleado", "almacen"]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Justificación obligatoria del cambio de estado.",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "stockDeducted": {
+          "type": "boolean",
+          "description": "Indica si esta transición ejecutó el descuento automático de existencias."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor del evento en bitácora."
+        }
+      },
+      "required": [
+        "orderId",
+        "requesterUid",
+        "fromStatus",
+        "toStatus",
+        "changedByUid",
+        "changedByName",
+        "changedByRole",
+        "reason",
+        "stockDeducted",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users_public/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Perfiles públicos operativos de empleados y personal de almacén."
+    },
+    "/users_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Correos y datos personales aislados por propietario y almacén."
+    },
+    "/warehouse_staff/{userId}": {
+      "schema": { "$ref": "#/entities/WarehouseStaffGrant" },
+      "description": "Lista autorizada de UIDs con permisos de Almacén."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Catálogo de categorías únicas de productos e insumos."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Catálogo maestro único de productos, materiales e insumos."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Solicitudes internas enviadas por empleados hacia almacén."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Detalle de productos y cantidades solicitadas por pedido."
+    },
+    "/orders/{orderId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/OrderAuditLog" },
+      "description": "Bitácora inmutable de cambios de estado de cada pedido."
+    }
+  }
+}
